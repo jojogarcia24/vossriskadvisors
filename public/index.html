@@ -570,6 +570,7 @@
   .adv-band .adv-line:hover{border-color:#fff;background:rgba(255,255,255,.08)}
   @media(max-width:980px){.adv-grid{grid-template-columns:1fr;gap:36px;text-align:center}.adv-ring{width:240px;height:240px}.adv-band .gline{margin:0 auto 20px}.adv-band p{margin-left:auto;margin-right:auto}.adv-meta,.adv-band .btn-row{justify-content:center}.adv-band{padding:64px 0}}
 </style>
+<script src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit" async defer></script>
 </head>
 <body>
 
@@ -1891,6 +1892,7 @@
           <button type="button" data-pref="Email"><i class="ti ti-mail"></i>Email</button>
         </div>
         <input id="q_company" type="text" tabindex="-1" autocomplete="off" aria-hidden="true" placeholder="Company" style="position:absolute;left:-9999px;top:-9999px;width:1px;height:1px;opacity:0">
+        <div id="q_turnstile" style="margin:4px 0 2px"></div>
         <div class="wz-nav"><a class="btn btn-line" onclick="wzGo(2)">&larr; Back</a><a class="btn btn-solid" id="q_submit" onclick="submitQuote()">Request my quote &rarr;</a></div>
         <p class="consent">By submitting, you agree that Voss Risk Advisors may contact you by phone, text, or email about your request, including by automated means. Consent isn't a condition of purchase; message and data rates may apply. Reply STOP to opt out of texts. See our <a href="/privacy">Privacy Policy</a>.</p>
       </div>
@@ -2358,7 +2360,21 @@
   window.VOSS_REVIEW_URL = "https://g.page/r/CShRWWRbi0jMEAI/review";
   window.VOSS_SUPABASE_URL = "https://zykvqpuibmfjrdlrtoyo.supabase.co";   // Supabase project URL
   window.VOSS_SUPABASE_ANON = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Inp5a3ZxcHVpYm1manJkbHJ0b3lvIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODQ0NDExMzAsImV4cCI6MjEwMDAxNzEzMH0.edLpuPeQvDJ9PFUY20FXZ5_WMZt9HWqU2ss10ZcbPL4";  // anon (public) key — safe client-side
+  // ---- Cloudflare Turnstile anti-bot (OPTIONAL). Paste your Turnstile SITE KEY
+  //      here to turn on a verification checkbox on the quote form. The matching
+  //      SECRET goes in Netlify env as TURNSTILE_SECRET. Blank = off (the phone/
+  //      email guards + honeypot still protect the form).
+  window.VOSS_TURNSTILE_SITEKEY = "";
   var VOSS_T0=Date.now();
+  // Render the Turnstile widget once its script loads (only if a site key is set).
+  (function initTurnstile(){
+    if(!window.VOSS_TURNSTILE_SITEKEY)return;var n=0;
+    (function ready(){
+      var el=document.getElementById('q_turnstile');
+      if(window.turnstile&&el){try{window._qtsId=window.turnstile.render('#q_turnstile',{sitekey:window.VOSS_TURNSTILE_SITEKEY});}catch(e){}}
+      else if(n++<80){setTimeout(ready,100);}
+    })();
+  })();
   function mdToHtml(md){
     var lines=(md||"").split(/\n/),html="",inUl=false;
     function closeUl(){if(inUl){html+="</ul>";inUl=false;}}
@@ -2522,10 +2538,12 @@
     if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(p.email)){show('#FCEBEB','#F09595','#791F1F','Please double-check your email address.');return;}
     var _ph=(p.phone||'').replace(/\D/g,'');if(_ph.length===11&&_ph[0]==='1')_ph=_ph.slice(1);
     if(_ph.length!==10||_ph.slice(0,3)==='555'||_ph[0]==='0'||_ph[0]==='1'||_ph[3]==='0'||_ph[3]==='1'||/^(\d)\1{9}$/.test(_ph)){show('#FCEBEB','#F09595','#791F1F','Please enter a valid U.S. phone number so we can reach you.');return;}
+    try{p.turnstile_token=(window.VOSS_TURNSTILE_SITEKEY&&window.turnstile&&window._qtsId!=null)?(window.turnstile.getResponse(window._qtsId)||''):'';}catch(_t){p.turnstile_token='';}
+    if(window.VOSS_TURNSTILE_SITEKEY&&!p.turnstile_token){show('#FCEBEB','#F09595','#791F1F','Please complete the verification check so we know you’re human.');return;}
     btn.textContent='Sending…';
     try{
       var r=await fetch('/.netlify/functions/submit-quote',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(p)});
-      if(!r.ok){var _er='';try{_er=((await r.json())||{}).error||'';}catch(_){}show('#FCEBEB','#F09595','#791F1F',_er||'Please double-check your details and try again.');btn.innerHTML='Request my quote &rarr;';return;}
+      if(!r.ok){var _er='';try{_er=((await r.json())||{}).error||'';}catch(_){}show('#FCEBEB','#F09595','#791F1F',_er||'Please double-check your details and try again.');btn.innerHTML='Request my quote &rarr;';try{if(window._qtsId!=null)window.turnstile.reset(window._qtsId);}catch(_r){}return;}
       if(window.gtag){gtag('event','generate_lead',{coverage_type:p.coverage_type||''});}
       btn.innerHTML='Request my quote &rarr;';
       document.querySelectorAll('#qwiz input, #qwiz textarea, #qwiz select').forEach(function(el){el.value='';});
