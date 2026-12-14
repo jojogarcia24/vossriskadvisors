@@ -2520,10 +2520,12 @@
     var p={first_name:gv('q_first'),last_name:gv('q_last'),email:gv('q_email'),phone:gv('q_phone'),coverage_type:cov,address:addr,message:parts.join('\n'),hp:gv('q_company'),elapsed_ms:Date.now()-VOSS_T0};
     if(!p.first_name||!p.last_name||!p.email){show('#FCEBEB','#F09595','#791F1F','Please add your name and email so we can reach you.');return;}
     if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(p.email)){show('#FCEBEB','#F09595','#791F1F','Please double-check your email address.');return;}
+    var _ph=(p.phone||'').replace(/\D/g,'');if(_ph.length===11&&_ph[0]==='1')_ph=_ph.slice(1);
+    if(_ph.length!==10||_ph.slice(0,3)==='555'||_ph[0]==='0'||_ph[0]==='1'||_ph[3]==='0'||_ph[3]==='1'||/^(\d)\1{9}$/.test(_ph)){show('#FCEBEB','#F09595','#791F1F','Please enter a valid U.S. phone number so we can reach you.');return;}
     btn.textContent='Sending…';
     try{
       var r=await fetch('/.netlify/functions/submit-quote',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(p)});
-      if(!r.ok)throw 0;
+      if(!r.ok){var _er='';try{_er=((await r.json())||{}).error||'';}catch(_){}show('#FCEBEB','#F09595','#791F1F',_er||'Please double-check your details and try again.');btn.innerHTML='Request my quote &rarr;';return;}
       if(window.gtag){gtag('event','generate_lead',{coverage_type:p.coverage_type||''});}
       btn.innerHTML='Request my quote &rarr;';
       document.querySelectorAll('#qwiz input, #qwiz textarea, #qwiz select').forEach(function(el){el.value='';});

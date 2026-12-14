@@ -7,6 +7,7 @@
 //
 // Env: SUPABASE_URL, SUPABASE_SERVICE_ROLE, RESEND_API_KEY, FROM_EMAIL, AGENCY_EMAIL
 const E = require("./lib/lead-email.js");
+const { isDisposableEmail, isValidUsPhone } = require("./lib/leadguard");
 
 const json = (statusCode, body) => ({ statusCode, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
 const clean = (v, n = 300) => String(v == null ? "" : v).replace(/\s+/g, " ").trim().slice(0, n);
@@ -48,6 +49,8 @@ exports.handler = async (event) => {
   const email = clean(d.email, 160).toLowerCase(), phone = clean(d.phone, 30);
   if (!first || !last || !email) return json(400, { error: "Name and email are required." });
   if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return json(400, { error: "Enter a valid email." });
+  if (isDisposableEmail(email)) return json(400, { error: "Please use a permanent email address — temporary inboxes aren't accepted." });
+  if (phone && !isValidUsPhone(phone)) return json(400, { error: "Enter a valid U.S. phone number, or leave it blank." });
 
   const details = Object.keys(FIELDS).map((k) => [FIELDS[k], clean(d[k], k === "notes" ? 2000 : 300)]).filter((r) => r[1]);
   const message = `Service request: ${label}\n` + details.map((r) => `${r[0]}: ${r[1]}`).join("\n");
