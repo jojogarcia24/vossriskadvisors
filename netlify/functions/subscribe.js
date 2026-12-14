@@ -26,6 +26,7 @@ exports.handler = async (event) => {
 
   const email = (data.email || "").trim().toLowerCase();
   if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return json(400, { error: "Enter a valid email." });
+  if (require("./lib/leadguard").isDisposableEmail(email)) return json(400, { error: "Please use a permanent email address." });
 
   const { SUPABASE_URL, SUPABASE_SERVICE_ROLE } = process.env;
   try {

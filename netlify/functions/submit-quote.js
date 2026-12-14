@@ -9,6 +9,8 @@
 //   FROM_EMAIL              e.g. info@VossRiskAdvisors.com  (verified domain)
 //   AGENCY_EMAIL            where lead alerts go, e.g. info@VossRiskAdvisors.com
 
+const { isDisposableEmail, isValidUsPhone } = require("./lib/leadguard");
+
 const json = (statusCode, body) => ({
   statusCode,
   headers: { "Content-Type": "application/json", "Access-Control-Allow-Origin": "*" },
@@ -98,8 +100,17 @@ exports.handler = async (event) => {
   const wlLabel = WL_LABELS[coverage] || "this coverage";
 
   // basic validation
-  if (!first || !last || !email) return json(400, { error: "Name and email are required." });
-  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return json(400, { error: "Enter a valid email." });
+  if (!first || !last || !email) return json(400, { error: isSpanish ? "El nombre y el correo son obligatorios." : "Name and email are required." });
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return json(400, { error: isSpanish ? "Ingrese un correo válido." : "Enter a valid email." });
+
+  // Lead-quality guards: block disposable inboxes and fake phone numbers so the
+  // agency isn't flooded with test/spam leads.
+  if (isDisposableEmail(email)) return json(400, { error: isSpanish ? "Use un correo permanente (no se aceptan correos temporales)." : "Please use a permanent email address — temporary inboxes aren't accepted." });
+  if (isWaitlist) {
+    if (phone && !isValidUsPhone(phone)) return json(400, { error: isSpanish ? "Ingrese un número de teléfono válido de EE. UU., o déjelo en blanco." : "Enter a valid U.S. phone number, or leave it blank." });
+  } else if (!isValidUsPhone(phone)) {
+    return json(400, { error: isSpanish ? "Se requiere un número de teléfono válido de EE. UU." : "A valid U.S. phone number is required so we can reach you." });
+  }
 
   const { SUPABASE_URL, SUPABASE_SERVICE_ROLE, RESEND_API_KEY, FROM_EMAIL, AGENCY_EMAIL } = process.env;
 
