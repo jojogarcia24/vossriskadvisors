@@ -114,6 +114,23 @@ exports.handler = async (event) => {
     return json(400, { error: isSpanish ? "Se requiere un número de teléfono válido de EE. UU." : "A valid U.S. phone number is required so we can reach you." });
   }
 
+  // Cloudflare Turnstile (optional anti-bot) — verified only when TURNSTILE_SECRET
+  // is configured, so the form keeps working until the key is added.
+  if (process.env.TURNSTILE_SECRET) {
+    const tok = String(data.turnstile_token || "");
+    if (!tok) return json(400, { error: isSpanish ? "Complete la verificación." : "Please complete the verification check." });
+    try {
+      const ip = (event.headers && (event.headers["x-nf-client-connection-ip"] || (event.headers["x-forwarded-for"] || "").split(",")[0])) || "";
+      const vr = await fetch("https://challenges.cloudflare.com/turnstile/v0/siteverify", {
+        method: "POST",
+        headers: { "Content-Type": "application/x-www-form-urlencoded" },
+        body: new URLSearchParams({ secret: process.env.TURNSTILE_SECRET, response: tok, remoteip: ip }),
+      });
+      const vj = await vr.json();
+      if (!vj.success) return json(400, { error: isSpanish ? "La verificación falló. Intente de nuevo." : "Verification failed — please try again." });
+    } catch (e) { /* Cloudflare unreachable: don't hard-fail a real lead */ }
+  }
+
   const { SUPABASE_URL, SUPABASE_SERVICE_ROLE, RESEND_API_KEY, FROM_EMAIL, AGENCY_EMAIL } = process.env;
 
   // 1) Store the lead in Supabase (via REST, service role)
